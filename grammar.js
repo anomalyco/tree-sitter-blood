@@ -14,23 +14,25 @@
  */
 
 const PREC = {
-  ASSIGN: 0,
-  RANGE: 1,
-  NULLISH: 2,
-  OR: 3,
-  AND: 4,
-  IS: 5,
-  EQUAL: 6,
-  COMPARE: 7,
-  BITOR: 8,
-  XOR: 9,
-  BITAND: 10,
-  SHIFT: 11,
-  PLUS: 12,
-  TIMES: 13,
-  UNARY: 14,
-  CAST: 15,
-  POSTFIX: 16,
+  PREFIX: 0,
+  ASSIGN: 1,
+  CLAUSE: 2,
+  RANGE: 3,
+  NULLISH: 4,
+  OR: 5,
+  AND: 6,
+  IS: 7,
+  EQUAL: 8,
+  COMPARE: 9,
+  BITOR: 10,
+  XOR: 11,
+  BITAND: 12,
+  SHIFT: 13,
+  PLUS: 14,
+  TIMES: 15,
+  UNARY: 16,
+  CAST: 17,
+  POSTFIX: 18,
 };
 
 // 12 WIRE_SCALARS (compiler/codec/codec_type_derive.blood) plus prelude `str`.
@@ -59,24 +61,11 @@ module.exports = grammar({
   externals: $ => [$.string_content],
 
   conflicts: $ => [
-    [$.closure_type, $.tuple_type],
     [$.closure_type_parameter, $.tuple_type],
     [$.primary, $.construct_expr],
     [$.path],
-    [$.type_parameter],
-    [$.where_clause],
-    [$.spread],
-    [$.dollar_hole],
-    [$.assignment_expr, $.assert_expr],
-    [$.assignment_expr, $.fail_expr],
-    [$.assignment_expr, $.return_expr],
-    [$.assignment_expr, $.break_expr],
-    [$.assignment_expr, $.try_result_expr],
-    [$.assignment_expr, $.closure],
     [$._postfix, $.call_block_expr],
     [$._postfix, $.construct_expr],
-    [$.type_path],
-    [$.type_segment],
     // The `<` fork: after a postfix expression, `<` can start a binary
     // comparison or type arguments (generic call / applied member / construct
     // head). prec.dynamic(1) on the type-args rules breaks ties only when both
@@ -85,32 +74,16 @@ module.exports = grammar({
     // `[x for y in z]`: the element comma is optional, so `for` can continue
     // the list or start the comprehension clause.
     [$.list_expr, $.comprehension],
-    [$.if_expr],
-    [$.for_expr],
-    [$.requires_clause, $.assignment_expr],
-    [$.ensures_clause, $.assignment_expr],
-    [$.match_arm],
     [$.return_expr],
     [$.break_expr],
-    [$.continue_expr],
-    [$.visibility, $._ident],
     [$.scope_expr, $._ident],
     [$.fork_expr, $._ident],
     [$.all_expr, $._ident],
     [$.race_expr, $._ident],
     [$.with_timeout_expr, $._ident],
     // Additional contextual words allowed in `_ident` (compiler/syntax/parse_words.blood).
-    [$.view_type, $._ident],
-    [$.view_type, $._binder, $._ident],
-    [$.dyn_type, $._ident],
-    [$._binder, $._ident],
-    [$.defer_statement, $._ident],
     [$.assert_expr, $._ident],
-    [$.fail_expr, $._ident],
-    [$.provide_expr, $._ident],
-    [$.try_expr, $.try_result_expr, $._ident],
-    [$.try_result_expr, $._ident],
-    [$._expr, $.try_expr],
+    [$.view_type, $._binder, $._ident],
     [$.path_segment, $.block_params],
   ],
 
@@ -143,22 +116,41 @@ module.exports = grammar({
 
     visibility: _ => choice('pub', 'priv'),
 
+    _item_attrs: $ => repeat1(choice($.attribute, $.pin)),
+
+    _item_head: $ => choice(
+      $.visibility,
+      seq($._item_attrs, optional($.visibility)),
+    ),
+
+    _named_tparams: $ => seq(field('name', $._bare_path), optional($.type_parameters)),
+
+    _type_ann: $ => seq(':', field('type', $._type)),
+
     namespace_item: $ => seq('namespace', $._bare_path, optional(';')),
 
     fn_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
+      optional($._item_head),
+      $._fn_decl,
+      optional($._fn_body),
+    ),
+
+    _fn_decl: $ => seq(
       'fn',
-      field('name', $._bare_path),
-      optional($.type_parameters),
+      $._fn_header,
+      repeat($._clause),
+    ),
+
+    _fn_header: $ => seq(
+      $._named_tparams,
       field('parameters', $.parameters),
       optional(seq('->', field('return', $._type))),
-      repeat($._clause),
-      optional(choice(
-        field('body', $.block),
-        seq('=', field('body', choice($._expr, $.attribute)), optional(';')),
-        ';',
-      )),
+    ),
+
+    _fn_body: $ => choice(
+      field('body', $.block),
+      seq('=', field('body', choice($._expr, $.attribute)), optional(';')),
+      ';',
     ),
 
     _clause: $ => choice(
@@ -181,9 +173,9 @@ module.exports = grammar({
 
     needs_clause: $ => seq('needs', $.brace_list),
     fails_clause: $ => choice(seq('fails', $.brace_list), seq('fails', $.path)),
-    where_clause: $ => seq('where', repeat1(seq($.type_parameter, optional(',')))),
-    requires_clause: $ => seq('requires', $._expr),
-    ensures_clause: $ => seq('ensures', $._expr),
+    where_clause: $ => prec.right(seq('where', repeat1(seq($.type_parameter, optional(','))))),
+    requires_clause: $ => prec.right(PREC.CLAUSE, seq('requires', $._expr)),
+    ensures_clause: $ => prec.right(PREC.CLAUSE, seq('ensures', $._expr)),
 
     brace_list: $ => seq('{', repeat(seq($._bare_path, optional(','))), '}'),
 
@@ -195,71 +187,78 @@ module.exports = grammar({
       repeat($.attribute),
       optional($._binder),
       field('name', $._name),
-      ':',
-      field('type', $._type),
+      $._type_ann,
     ),
 
     struct_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
+      optional($._item_head),
       optional('linear'),
       'struct',
-      field('name', $._bare_path),
-      optional($.type_parameters),
-      '{',
-      repeat(seq($.field, optional(','))),
-      '}',
+      $._named_tparams,
+      $._field_block,
     ),
 
+    _field_block: $ => seq('{', repeat(seq($.field, optional(','))), '}'),
+
     field: $ => seq(
-      repeat($.attribute),
-      optional($.visibility),
+      optional($._attr_vis),
       field('name', $._name),
-      ':',
-      field('type', $._type),
+      $._type_ann,
       optional(seq('=', field('default', $._expr))),
     ),
 
+    _attr_vis: $ => prec.right(choice(
+      $.visibility,
+      seq(repeat1($.attribute), optional($.visibility)),
+    )),
+
     enum_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
+      optional($._item_head),
       optional('linear'),
+      $._enum_decl,
+    ),
+
+    _enum_decl: $ => seq(
       'enum',
-      field('name', $._bare_path),
-      optional($.type_parameters),
+      $._named_tparams,
       '{',
       repeat(seq($.variant, optional(','))),
       '}',
     ),
 
     variant: $ => seq(
-      repeat($.attribute),
-      optional($.visibility),
+      optional($._attr_vis),
       field('name', $._name),
-      optional(choice(
-        seq('{', repeat(seq($.field, optional(','))), '}'),
-        seq('(', repeat1(seq($._type, optional(','))), ')'),
-      )),
+      optional($._variant_body),
+    ),
+
+    _variant_body: $ => choice(
+      $._field_block,
+      seq('(', repeat1(seq($._type, optional(','))), ')'),
     ),
 
     const_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
+      optional($._item_head),
+      $._const_decl,
+    ),
+
+    _const_decl: $ => seq(
       'const',
       field('name', $._bare_path),
-      ':',
-      field('type', $._type),
+      $._type_ann,
       '=',
       field('value', choice($._expr, $.attribute)),
       optional(';'),
     ),
 
     type_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
+      optional($._item_head),
       'type',
-      field('name', $._bare_path),
-      optional($.type_parameters),
+      $._named_tparams,
+      $._type_item_rhs,
+    ),
+
+    _type_item_rhs: $ => seq(
       '=',
       field('value', $._type),
       optional(seq('where', $._expr)),
@@ -267,7 +266,7 @@ module.exports = grammar({
     ),
 
     test_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
+      optional($._item_attrs),
       'test',
       field('name', $.string),
       optional($.parameters),
@@ -275,13 +274,15 @@ module.exports = grammar({
     ),
 
     service_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
+      optional($._item_head),
       optional('shareable'),
       optional('extern'),
+      $._service_decl,
+    ),
+
+    _service_decl: $ => seq(
       'service',
-      field('name', $._bare_path),
-      optional($.type_parameters),
+      $._named_tparams,
       optional(seq('default', field('default', $.type_path))),
       '{',
       repeat($._member),
@@ -289,8 +290,7 @@ module.exports = grammar({
     ),
 
     bundle_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
+      optional($._item_head),
       'bundle',
       field('name', $._bare_path),
       '=',
@@ -299,61 +299,59 @@ module.exports = grammar({
     ),
 
     layer_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
+      optional($._item_head),
       'layer',
       field('name', $._bare_path),
-      choice(
-        seq(
-          optional($.parameters),
-          ':',
-          field('service', $.type_path),
-          repeat(seq(',', field('service', $.type_path))),
-          optional($.needs_clause),
-          optional($.fails_clause),
-          '{',
-          repeat(choice($._member, seq('..', optional(',')))),
-          '}',
-        ),
-        seq('=', field('bundle', $.brace_list), optional(';')),
-      ),
+      $._layer_rhs,
     ),
 
-    trait_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
-      'trait',
-      field('name', $._bare_path),
-      optional($.type_parameters),
+    _layer_rhs: $ => choice(
+      seq(optional($.parameters), ':', $._layer_services, $._layer_body),
+      seq('=', field('bundle', $.brace_list), optional(';')),
+    ),
+
+    _layer_services: $ => seq(
+      field('service', $.type_path),
+      repeat(seq(',', field('service', $.type_path))),
+      optional($.needs_clause),
+      optional($.fails_clause),
+    ),
+
+    _layer_body: $ => seq(
       '{',
-      repeat(choice($.fn_item, $.const_item)),
+      repeat(choice($._member, seq('..', optional(',')))),
       '}',
     ),
 
+    trait_item: $ => seq(
+      optional($._item_head),
+      'trait',
+      $._named_tparams,
+      $._trait_body,
+    ),
+
     impl_item: $ => seq(
-      repeat(choice($.attribute, $.pin)),
-      optional($.visibility),
+      optional($._item_head),
       'impl',
       optional($.type_parameters),
       field('trait', $.type_path),
       'for',
       field('type', $._type),
-      choice(
-        seq('{', repeat(choice($.fn_item, $.const_item)), '}'),
-        ';',
-      ),
+      choice($._trait_body, ';'),
     ),
+
+    _trait_body: $ => seq('{', repeat(choice($.fn_item, $.const_item)), '}'),
 
     _member: $ => choice($.fn_item, $.const_item, $.let_member),
 
     let_member: $ => seq(
       'let',
       field('name', $._name),
-      optional(seq(':', field('type', $._type))),
-      '=',
-      field('value', $._expr),
-      optional(';'),
+      optional($._type_ann),
+      $._eq_expr,
     ),
+
+    _eq_expr: $ => seq('=', field('value', $._expr), optional(';')),
 
     type_parameters: $ => seq(
       '<',
@@ -361,10 +359,10 @@ module.exports = grammar({
       '>',
     ),
 
-    type_parameter: $ => seq(
+    type_parameter: $ => prec.right(seq(
       field('name', $._name),
       optional(seq(':', repeat1(seq(optional('?'), $._type, optional('+'))))),
-    ),
+    )),
 
     // =====================================================================
     // Types
@@ -393,21 +391,30 @@ module.exports = grammar({
 
     dyn_type: $ => seq('dyn', $.type_path),
 
-    closure_type: $ => prec.right(seq(
+    closure_type: $ => prec.right(1, seq(
       '(',
       repeat(seq($.closure_type_parameter, optional(','))),
       ')',
+      $._closure_arrow_return,
+    )),
+
+    _closure_arrow_return: $ => prec.right(seq(
       choice('->', '=>'),
-      field('return', $._type),
-      optional($.fails_clause),
+      $._closure_return,
     )),
 
     pipe_closure_type: $ => prec.right(seq(
-      choice(
-        seq('|', repeat(seq($.closure_type_parameter, optional(','))), '|'),
-        '||',
-      ),
+      $._pipe_type_params,
       '->',
+      $._closure_return,
+    )),
+
+    _pipe_type_params: $ => choice(
+      seq('|', repeat(seq($.closure_type_parameter, optional(','))), '|'),
+      '||',
+    ),
+
+    _closure_return: $ => prec.right(seq(
       field('return', $._type),
       optional($.fails_clause),
     )),
@@ -420,11 +427,15 @@ module.exports = grammar({
 
     fn_type: $ => prec.right(seq(
       'fn',
+      $._paren_types,
+      optional(seq('->', field('return', $._type))),
+    )),
+
+    _paren_types: $ => seq(
       '(',
       repeat(seq($._type, optional(','))),
       ')',
-      optional(seq('->', field('return', $._type))),
-    )),
+    ),
 
     tuple_type: $ => seq(
       '(',
@@ -511,11 +522,15 @@ module.exports = grammar({
 
     catch_expr: $ => prec.left(PREC.POSTFIX, seq(
       field('value', $._postfix),
+      $._catch_block,
+    )),
+
+    _catch_block: $ => seq(
       'catch',
       '{',
       repeat(seq($.catch_arm, optional(','))),
       '}',
-    )),
+    ),
 
     _postfix: $ => choice(
       $.primary,
@@ -534,18 +549,16 @@ module.exports = grammar({
 
     call_expr: $ => prec.left(PREC.POSTFIX, seq(
       field('function', $._postfix),
-      '(',
-      repeat(seq($.argument, optional(','))),
-      ')',
+      $._arg_list,
     )),
 
     generic_call_expr: $ => prec.dynamic(1, seq(
       field('function', $._postfix),
       $.type_arguments,
-      '(',
-      repeat(seq($.argument, optional(','))),
-      ')',
+      $._arg_list,
     )),
+
+    _arg_list: $ => seq('(', repeat(seq($.argument, optional(','))), ')'),
 
     applied_member_expr: $ => prec.dynamic(1, seq(
       field('object', $._postfix),
@@ -581,13 +594,11 @@ module.exports = grammar({
     index_expr: $ => prec.left(PREC.POSTFIX, seq(
       field('object', $._postfix),
       '[',
-      field('index', choice(
-        $.spread,
-        seq($._expr, '..'),
-        $._expr,
-      )),
+      $._index_inner,
       ']',
     )),
+
+    _index_inner: $ => field('index', choice($.spread, seq($._expr, '..'), $._expr)),
 
     question_expr: $ => prec.left(PREC.POSTFIX, seq($._postfix, '?')),
 
@@ -604,9 +615,9 @@ module.exports = grammar({
 
     path_segment: $ => field('name', choice($._name, alias($.scalar_type, $.identifier))),
 
-    type_path: $ => seq($.type_segment, repeat(seq('.', $.type_segment))),
+    type_path: $ => prec.right(seq($.type_segment, repeat(seq('.', $.type_segment)))),
 
-    type_segment: $ => seq($._name, optional($.type_arguments)),
+    type_segment: $ => prec.right(seq($._name, optional($.type_arguments))),
 
     _bare_path: $ => seq($._name, repeat(seq('.', $._name))),
 
@@ -662,19 +673,26 @@ module.exports = grammar({
     comprehension: $ => prec.dynamic(1, seq(
       optional(seq(field('key', $._expr), ':')),
       field('item', $._expr),
+      $._comp_for,
+      $._comp_in,
+    )),
+
+    _comp_for: $ => seq(
       'for',
       field('pattern', $._expr),
-      optional(seq(':', field('type', $._type))),
-      'in',
-      optional(choice('mut', 'move')),
+      optional($._type_ann),
+    ),
+
+    _comp_in: $ => seq(
+      $._in_kw,
       field('source', $._expr),
       optional(seq(choice('..', '..='), field('end', $._expr))),
       optional(seq('if', field('filter', $._expr))),
-    )),
+    ),
 
     repeat_expr: $ => seq('[', $._expr, ';', field('count', $._expr), ']'),
 
-    spread: $ => seq('..', optional($._expr)),
+    spread: $ => prec.right(seq('..', optional($._expr))),
 
     applied_head: $ => prec.dynamic(1, seq($._postfix, $.type_arguments)),
 
@@ -698,8 +716,9 @@ module.exports = grammar({
       $.spread,
     ),
 
-    block: $ => seq(
-      '{',
+    block: $ => seq('{', $._block_tail),
+
+    _block_tail: $ => seq(
       optional(seq($.block_params, '=>')),
       repeat($.statement),
       '}',
@@ -708,7 +727,7 @@ module.exports = grammar({
     block_params: $ => repeat1(seq(
       optional($._binder),
       field('name', $._name),
-      optional(seq(':', field('type', $._type))),
+      optional($._type_ann),
       optional(','),
     )),
 
@@ -723,7 +742,7 @@ module.exports = grammar({
     let_statement: $ => seq(
       'let',
       field('pattern', $._expr),
-      optional(seq(':', field('type', $._type))),
+      optional($._type_ann),
       '=',
       field('value', $._expr),
       optional(seq('else', field('otherwise', $.block))),
@@ -732,12 +751,12 @@ module.exports = grammar({
 
     defer_statement: $ => seq(choice('defer', 'errdefer'), $._expr, optional(';')),
 
-    if_expr: $ => seq(
+    if_expr: $ => prec.right(seq(
       'if',
       field('condition', $._expr),
       field('then', $.block),
       optional(seq('else', choice($.if_expr, field('else', $.block)))),
-    ),
+    )),
 
     match_expr: $ => seq(
       'match',
@@ -747,25 +766,28 @@ module.exports = grammar({
       '}',
     ),
 
-    match_arm: $ => choice(
+    match_arm: $ => prec.right(choice(
       seq(
         field('pattern', choice($._expr, $.spread)),
-        optional(seq('if', field('guard', $._expr))),
-        '=>',
+        $._arm_arrow,
         field('value', $._expr),
       ),
       $.spread,
-    ),
+    )),
+
+    _arm_arrow: $ => seq(optional(seq('if', field('guard', $._expr))), '=>'),
 
     loop_expr: $ => seq(
       'loop',
-      optional(seq('(', repeat(seq($.loop_state, optional(','))), ')')),
+      optional($._loop_states),
       field('body', $.block),
     ),
 
+    _loop_states: $ => seq('(', repeat(seq($.loop_state, optional(','))), ')'),
+
     loop_state: $ => seq(
       field('name', $._name),
-      optional(seq(':', field('type', $._type))),
+      optional($._type_ann),
       '=',
       field('value', $._expr),
     ),
@@ -776,42 +798,37 @@ module.exports = grammar({
       field('body', $.block),
     ),
 
-    for_expr: $ => seq(
-      'for',
-      field('pattern', $._expr),
-      optional(seq(':', field('type', $._type))),
-      'in',
-      optional(choice('mut', 'move')),
+    for_expr: $ => prec.right(seq(
+      $._comp_for,
+      $._in_kw,
       field('iterable', $._expr),
       field('body', $.block),
       optional(seq('else', field('else', $.block))),
-    ),
+    )),
 
-    try_expr: $ => seq(
+    _in_kw: _ => prec.right(PREC.UNARY + 1, seq('in', optional(choice('mut', 'move')))),
+
+    try_expr: $ => prec.right(1, seq(
       'try',
       field('body', $.block),
-      'catch',
-      '{',
-      repeat(seq($.catch_arm, optional(','))),
-      '}',
-    ),
+      $._catch_block,
+    )),
 
-    try_result_expr: $ => seq('try', field('operand', $._expr)),
+    try_result_expr: $ => prec.right(PREC.PREFIX, seq('try', field('operand', $._expr))),
 
     catch_arm: $ => seq(
       field('pattern', $._expr),
-      optional(seq('if', field('guard', $._expr))),
-      '=>',
+      $._arm_arrow,
       choice(field('value', $._expr), '?'),
     ),
 
     provide_expr: $ => seq(
       'provide',
-      '{',
-      repeat(seq(optional(choice('mut', 'move')), $._expr, optional(','))),
-      '}',
+      $._provide_list,
       field('body', $.block),
     ),
+
+    _provide_list: $ => seq('{', repeat(seq(optional(choice('mut', 'move')), $._expr, optional(','))), '}'),
 
     // Contextual concurrency expression heads (compiler/syntax/parse_expr.blood).
     // `scope`, `fork`, `all`, `race`, `race_ok`, and `with_timeout` remain valid identifiers elsewhere via `_ident`.
@@ -832,19 +849,11 @@ module.exports = grammar({
       field('body', $.block),
     )),
 
-    all_expr: $ => prec.dynamic(1, seq(
-      'all',
-      '{',
-      repeat(seq(field('arm', $._expr), optional(','))),
-      '}',
-    )),
+    all_expr: $ => prec.dynamic(1, seq('all', $._arm_block)),
 
-    race_expr: $ => prec.dynamic(1, seq(
-      choice('race', 'race_ok'),
-      '{',
-      repeat(seq(field('arm', $._expr), optional(','))),
-      '}',
-    )),
+    race_expr: $ => prec.dynamic(1, seq(choice('race', 'race_ok'), $._arm_block)),
+
+    _arm_block: $ => seq('{', repeat(seq(field('arm', $._expr), optional(','))), '}'),
 
     with_timeout_expr: $ => prec.dynamic(1, seq(
       'with_timeout',
@@ -855,42 +864,41 @@ module.exports = grammar({
     )),
 
     // `quote` is a keyword only when `{` follows it; otherwise a plain identifier.
-    quote_expr: $ => seq(
-      $.quote_open,
-      optional(seq($.block_params, '=>')),
-      repeat($.statement),
-      '}',
-    ),
+    quote_expr: $ => seq($.quote_open, $._block_tail),
 
     quote_open: _ => token(seq('quote', /[ \t]*/, '{')),
 
-    dollar_hole: $ => choice(
-      seq('$', field('name', $._ident), optional(seq(':', field('type', $._type)))),
+    dollar_hole: $ => prec.right(choice(
+      seq('$', field('name', $._ident), optional($._type_ann)),
       seq('$', '(', $._expr, ')'),
-    ),
+    )),
 
-    assert_expr: $ => prec.dynamic(1, seq('assert', $._expr)),
-    fail_expr: $ => prec.dynamic(1, seq('fail', $._expr)),
+    assert_expr: $ => prec.dynamic(1, prec.right(PREC.PREFIX, seq('assert', $._expr))),
+    fail_expr: $ => prec.dynamic(1, prec.right(PREC.PREFIX, seq('fail', $._expr))),
 
-    return_expr: $ => seq('return', optional($._expr)),
-    break_expr: $ => seq('break', optional($._expr)),
-    continue_expr: $ => seq(
+    return_expr: $ => prec(PREC.PREFIX, seq('return', optional($._expr))),
+    break_expr: $ => prec(PREC.PREFIX, seq('break', optional($._expr))),
+    continue_expr: $ => prec.right(seq(
       'continue',
-      optional(seq('(', repeat(seq($.argument, optional(','))), ')')),
-    ),
+      optional($._arg_list),
+    )),
 
-    closure: $ => seq(
+    closure: $ => prec.right(PREC.PREFIX, seq(
+      $._closure_head,
+      field('body', $._expr),
+    )),
+
+    _closure_head: $ => seq(
       '|',
-      optional(repeat(seq($.closure_parameter, optional(',')))),
+      repeat(seq($.closure_parameter, optional(','))),
       '|',
       optional(seq('->', field('return', $._type))),
-      field('body', $._expr),
     ),
 
     closure_parameter: $ => seq(
       optional($._binder),
       field('name', $._name),
-      optional(seq(':', field('type', $._type))),
+      optional($._type_ann),
     ),
 
     _binder: $ => choice('mut', 'move', 'view'),
@@ -919,14 +927,20 @@ module.exports = grammar({
     // =====================================================================
 
     // Contextual words accepted as plain identifiers (compiler/syntax/parse_words.blood).
+    // Most stay at prec(-1) so the keyword form wins without a GLR fork when followed
+    // by its construct; words still used as variables before `{`, `(`, or uncomma'd
+    // match arms stay at default precedence with explicit `conflicts:` entries above.
     _ident: $ => choice(
       $.identifier,
-      alias(choice(
+      prec(-1, alias(choice(
         'pub', 'default', 'bundle', 'shareable',
         'extern', 'service', 'layer', 'trait', 'impl', 'type', 'linear',
         'is', 'as', 'in', 'where', 'from', 'needs', 'fails', 'catch',
         'defer', 'errdefer', 'view', 'dyn',
-        'assert', 'fail', 'try', 'provide',
+        'fail', 'try', 'provide',
+      ), $.identifier)),
+      alias(choice(
+        'assert',
         'scope', 'fork', 'all', 'race', 'race_ok', 'with_timeout',
       ), $.identifier),
     ),
