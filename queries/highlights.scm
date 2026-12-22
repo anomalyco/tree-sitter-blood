@@ -5,6 +5,7 @@
 
 ;;; Strings
 (string) @string
+(raw_string) @string
 (block_string) @string
 (bytes_string) @string
 (c_string) @string
@@ -26,6 +27,7 @@
   "enum"
   "const"
   "test"
+  "prop"
   "trait"
   "impl"
   "type"
@@ -108,11 +110,15 @@
 (field_initializer name: [(identifier) (raw_identifier)] @property)
 (parameter name: [(identifier) (raw_identifier)] @variable.parameter)
 (closure_parameter name: [(identifier) (raw_identifier)] @variable.parameter)
+(block_params name: [(identifier) (raw_identifier)] @variable.parameter)
 
 ;;; Constructors and variants
 (construct_expr
   (path (path_segment (identifier) @constructor)))
+(construct_expr
+  (member_expr property: (identifier) @constructor))
 (implicit_variant) @constructor
+(manifest_item ["Package" "Workspace"] @constructor)
 (variant name: [(identifier) (raw_identifier)] @variant)
 
 ;;; Attributes and pins
@@ -167,4 +173,4 @@
 
 ;;; Punctuation
 ["(" ")" "[" "]" "{" "}"] @punctuation.bracket
-["," ";" ":" "."] @punctuation.delimiter
+["," ";" ":" "::" "."] @punctuation.delimiter

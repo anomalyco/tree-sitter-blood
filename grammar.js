@@ -4,11 +4,10 @@
  * Mirrors the compiler's canonical syntax (compiler/syntax/parse_token_kinds.blood
  * and compiler/syntax/parse_*.blood).
  *
- * One deliberate deviation: Blood treats a newline as a statement separator, so a
- * line-leading `-`, `[`, or `|` starts a new statement in the real parser. This
- * grammar keeps whitespace (including newlines) in `extras`, which avoids
- * complicating the lexer at the cost of occasionally merging a line-leading token
- * into the previous expression.
+ * Blood treats newlines as statement separators; whitespace (including newlines)
+ * stays in `extras`, while `src/scanner.c` enforces the compiler's line-break
+ * guards for postfix `[`, `(`, and `.Variant`/`.{` (matching `parse/expr.blood`).
+ * Line-leading `-`, `|`, and `{` remain lenient.
  *
  * Comments are `//` (line) and `///` (doc) to end of line; block comments do not exist.
  */
@@ -55,16 +54,26 @@ module.exports = grammar({
     /[\s\uFEFF\u2060\u200B]/,
   ],
 
-  // Scanned in src/scanner.c. A string fragment is external so a `//` or `///`
-  // comment — an extra, valid in every state — can never out-match it and
-  // swallow a string's closing quote from inside it.
-  externals: $ => [$.string_content],
+  // Scanned in src/scanner.c: plain and raw string tokens, line-break guards
+  // for `[`, `(`, and `.`, plus contextual-keyword and error-recovery sentinels.
+  externals: $ => [
+    $.string_content,
+    $.raw_string,
+    $._no_nl_lbracket,
+    $._no_nl_lparen,
+    $._member_dot,
+    $._no_postfix_open,
+    $._no_detached_dot,
+    $._no_member_dot,
+    $._error_sentinel,
+  ],
 
   conflicts: $ => [
     [$.closure_type_parameter, $.tuple_type],
     [$.primary, $.construct_expr],
     [$.path],
     [$._postfix, $.call_block_expr],
+    [$._view_atom_type, $.view_type, $._binder, $._ident],
     [$._postfix, $.construct_expr],
     // The `<` fork: after a postfix expression, `<` can start a binary
     // comparison or type arguments (generic call / applied member / construct
@@ -85,6 +94,13 @@ module.exports = grammar({
     [$.assert_expr, $._ident],
     [$.view_type, $._binder, $._ident],
     [$.path_segment, $.block_params],
+    [$.quote_open, $._ident],
+    [$._type_non_tuple_atom, $.view_type],
+    [$._type_atom_base, $._view_atom_type],
+    [$._closure_return],
+    [$._closure_return_nfa],
+    [$.pipe_closure_type],
+    [$._pipe_closure_type_nfa],
   ],
 
   rules: {
@@ -94,7 +110,14 @@ module.exports = grammar({
 
     source_file: $ => seq(
       optional($.shebang),
-      repeat($._item),
+      choice($.manifest_item, repeat($._item)),
+    ),
+
+    manifest_item: $ => seq(
+      choice('Package', 'Workspace'),
+      '{',
+      repeat(seq($.field_initializer, optional(','))),
+      '}',
     ),
 
     shebang: _ => token(/#![^\n]*/),
@@ -171,6 +194,7 @@ module.exports = grammar({
       ),
     ),
 
+    _closure_from_clause: $ => seq('from', $.brace_list),
     needs_clause: $ => seq('needs', $.brace_list),
     fails_clause: $ => choice(seq('fails', $.brace_list), seq('fails', $.path)),
     where_clause: $ => prec.right(seq('where', repeat1(seq($.type_parameter, optional(','))))),
@@ -188,6 +212,7 @@ module.exports = grammar({
       optional($._binder),
       field('name', $._name),
       $._type_ann,
+      optional(seq('=', field('default', $._expr))),
     ),
 
     struct_item: $ => seq(
@@ -266,10 +291,12 @@ module.exports = grammar({
     ),
 
     test_item: $ => seq(
-      optional($._item_attrs),
-      'test',
-      field('name', $.string),
-      optional($.parameters),
+      optional($._item_head),
+      choice(
+        seq('test', field('name', $.string), optional($.parameters)),
+        seq('prop', field('name', $.string), optional($.parameters), optional(seq('where', field('guard', $._expr)))),
+      ),
+      optional(seq('provide', $._provide_list)),
       field('body', $.block),
     ),
 
@@ -319,7 +346,7 @@ module.exports = grammar({
 
     _layer_body: $ => seq(
       '{',
-      repeat(choice($._member, seq('..', optional(',')))),
+      repeat(choice($._member, $.defer_statement, seq('..', optional(',')))),
       '}',
     ),
 
@@ -375,6 +402,7 @@ module.exports = grammar({
       $.view_type,
       $.dyn_type,
       $.closure_type,
+      $.single_closure_type,
       $.pipe_closure_type,
       $.fn_type,
       $.tuple_type,
@@ -387,9 +415,57 @@ module.exports = grammar({
 
     self_type: _ => 'Self',
 
-    view_type: $ => prec.right(seq('view', $._type)),
+    // Mirrors `parse/type.blood:190-255`: `view <atom> -> B` binds as
+    // `(view <atom>) -> B`, while explicit callable heads (`view fn(A) -> B`,
+    // `view |A| -> B`, `view ||`, `view (mut A) -> B`) stay inside `view`.
+    // The `*_nfa` variants suppress unenclosed trailing `=>` in brace-closure
+    // parameter and return types while enclosed `(...)`/`[...]`/`<...>` stay on `_type`.
+    _type_non_tuple_atom: $ => choice(
+      $.type_path,
+      $.scalar_type,
+      $.self_type,
+      $.dyn_type,
+      $.slice_type,
+      $.array_type,
+      $.dollar_hole,
+    ),
+
+    _type_atom_base: $ => choice(
+      $._type_non_tuple_atom,
+      $.tuple_type,
+    ),
+
+    _view_atom_type: $ => prec.right(seq('view', choice(
+      $._type_non_tuple_atom,
+      alias($._view_atom_type, $.view_type),
+    ))),
+
+    view_type: $ => prec.right(seq('view', choice(
+      $._type_atom_base,
+      $.view_type,
+      $.closure_type,
+      $.pipe_closure_type,
+      $.fn_type,
+    ))),
+
+    _view_type_nfa: $ => prec.right(seq('view', choice(
+      $._type_atom_base,
+      alias($._view_type_nfa, $.view_type),
+      alias($._closure_type_nfa, $.closure_type),
+      alias($._pipe_closure_type_nfa, $.pipe_closure_type),
+      alias($._fn_type_nfa, $.fn_type),
+    ))),
 
     dyn_type: $ => seq('dyn', $.type_path),
+
+    _type_nfa: $ => choice(
+      $._type_atom_base,
+      alias($._view_type_nfa, $.view_type),
+      alias($._closure_type_nfa, $.closure_type),
+      alias($._single_closure_type_nfa, $.single_closure_type),
+      alias($._pipe_closure_type_nfa, $.pipe_closure_type),
+      alias($._fn_type_nfa, $.fn_type),
+    ),
 
     closure_type: $ => prec.right(1, seq(
       '(',
@@ -398,26 +474,93 @@ module.exports = grammar({
       $._closure_arrow_return,
     )),
 
+    _closure_type_nfa: $ => prec.right(1, seq(
+      '(',
+      repeat(seq($.closure_type_parameter, optional(','))),
+      ')',
+      '->',
+      $._closure_return_nfa,
+    )),
+
     _closure_arrow_return: $ => prec.right(seq(
       choice('->', '=>'),
       $._closure_return,
     )),
 
-    pipe_closure_type: $ => prec.right(seq(
-      $._pipe_type_params,
+    single_closure_type: $ => prec.right(1, seq(
+      field('parameter', choice(
+        $.type_path,
+        $.scalar_type,
+        $.self_type,
+        $.dyn_type,
+        $.slice_type,
+        $.array_type,
+        $.dollar_hole,
+        alias($._view_atom_type, $.view_type),
+      )),
       '->',
       $._closure_return,
     )),
 
-    _pipe_type_params: $ => choice(
-      seq('|', repeat(seq($.closure_type_parameter, optional(','))), '|'),
-      '||',
+    _single_closure_type_nfa: $ => prec.right(1, seq(
+      field('parameter', choice(
+        $.type_path,
+        $.scalar_type,
+        $.self_type,
+        $.dyn_type,
+        $.slice_type,
+        $.array_type,
+        $.dollar_hole,
+        alias($._view_atom_type, $.view_type),
+      )),
+      '->',
+      $._closure_return_nfa,
+    )),
+
+    pipe_closure_type: $ => choice(
+      prec.right(seq(
+        $._pipe_type_params,
+        '->',
+        $._closure_return,
+      )),
+      // Negative dynamic precedence so `a < b || c > (d)` keeps `binary_expr` (0)
+      // over `generic_call_expr` / `applied_member_expr` (1 + -2 = -1) when both parse.
+      prec.dynamic(-2, seq(
+        $._pipe_type_params,
+        optional(alias($._closure_from_clause, $.from_clause)),
+        optional($.fails_clause),
+      )),
     ),
 
-    _closure_return: $ => prec.right(seq(
-      field('return', $._type),
-      optional($.fails_clause),
+    _pipe_closure_type_nfa: $ => choice(
+      prec.right(seq(
+        $._pipe_type_params,
+        '->',
+        $._closure_return_nfa,
+      )),
+      prec.dynamic(-2, seq(
+        $._pipe_type_params,
+        optional(alias($._closure_from_clause, $.from_clause)),
+        optional($.fails_clause),
+      )),
+    ),
+
+    _pipe_type_params: $ => prec.left(choice(
+      seq('|', repeat(seq($.closure_type_parameter, optional(','))), '|'),
+      '||',
     )),
+
+    _closure_return: $ => seq(
+      field('return', $._type),
+      optional(alias($._closure_from_clause, $.from_clause)),
+      optional($.fails_clause),
+    ),
+
+    _closure_return_nfa: $ => seq(
+      field('return', $._type_nfa),
+      optional(alias($._closure_from_clause, $.from_clause)),
+      optional($.fails_clause),
+    ),
 
     closure_type_parameter: $ => seq(
       optional($._binder),
@@ -429,6 +572,12 @@ module.exports = grammar({
       'fn',
       $._paren_types,
       optional(seq('->', field('return', $._type))),
+    )),
+
+    _fn_type_nfa: $ => prec.right(seq(
+      'fn',
+      $._paren_types,
+      optional(seq('->', field('return', $._type_nfa))),
     )),
 
     _paren_types: $ => seq(
@@ -458,7 +607,6 @@ module.exports = grammar({
       $.cast_expr,
       $.catch_expr,
       $._postfix,
-      $.call_block_expr,
       $.if_expr,
       $.match_expr,
       $.loop_expr,
@@ -466,7 +614,6 @@ module.exports = grammar({
       $.for_expr,
       $.try_expr,
       $.try_result_expr,
-      $.provide_expr,
       $.quote_expr,
       $.assert_expr,
       $.fail_expr,
@@ -474,7 +621,6 @@ module.exports = grammar({
       $.break_expr,
       $.continue_expr,
       $.closure,
-      $.construct_expr,
       $.block,
     ),
 
@@ -534,6 +680,9 @@ module.exports = grammar({
 
     _postfix: $ => choice(
       $.primary,
+      $.construct_expr,
+      $.call_block_expr,
+      $.provide_expr,
       $.scope_expr,
       $.fork_expr,
       $.all_expr,
@@ -549,21 +698,24 @@ module.exports = grammar({
 
     call_expr: $ => prec.left(PREC.POSTFIX, seq(
       field('function', $._postfix),
-      $._arg_list,
+      $._call_arg_list,
     )),
 
     generic_call_expr: $ => prec.dynamic(1, seq(
       field('function', $._postfix),
+      optional('::'),
       $.type_arguments,
-      $._arg_list,
+      $._call_arg_list,
     )),
+
+    _call_arg_list: $ => seq(alias($._no_nl_lparen, '('), repeat(seq($.argument, optional(','))), ')'),
 
     _arg_list: $ => seq('(', repeat(seq($.argument, optional(','))), ')'),
 
     applied_member_expr: $ => prec.dynamic(1, seq(
       field('object', $._postfix),
       $.type_arguments,
-      '.',
+      alias($._member_dot, '.'),
       field('property', $._member_name),
     )),
 
@@ -587,13 +739,13 @@ module.exports = grammar({
 
     member_expr: $ => prec.left(PREC.POSTFIX, seq(
       field('object', $._postfix),
-      '.',
+      alias($._member_dot, '.'),
       field('property', choice($._member_name, $.dollar_hole)),
     )),
 
     index_expr: $ => prec.left(PREC.POSTFIX, seq(
       field('object', $._postfix),
-      '[',
+      alias($._no_nl_lbracket, '['),
       $._index_inner,
       ']',
     )),
@@ -611,7 +763,7 @@ module.exports = grammar({
       $.dollar_hole,
     ),
 
-    path: $ => seq($.path_segment, repeat(seq('.', $.path_segment))),
+    path: $ => seq($.path_segment, repeat(seq(alias($._member_dot, '.'), $.path_segment))),
 
     path_segment: $ => field('name', choice($._name, alias($.scalar_type, $.identifier))),
 
@@ -633,6 +785,7 @@ module.exports = grammar({
     _literal: $ => choice(
       $.number,
       $.string,
+      $.raw_string,
       $.block_string,
       $.bytes_string,
       $.c_string,
@@ -694,13 +847,15 @@ module.exports = grammar({
 
     spread: $ => prec.right(seq('..', optional($._expr))),
 
-    applied_head: $ => prec.dynamic(1, seq($._postfix, $.type_arguments)),
+    applied_head: $ => prec.dynamic(1, seq($._postfix, optional('::'), $.type_arguments)),
 
     construct_expr: $ => seq(
       choice(
+        '.',
         $.path,
         $.self_type,
         $.implicit_variant,
+        $.member_expr,
         $.applied_member_expr,
         $.applied_head,
         $.dollar_hole,
@@ -718,16 +873,21 @@ module.exports = grammar({
 
     block: $ => seq('{', $._block_tail),
 
+    _block_header: $ => choice(
+      seq(optional($.block_params), '=>'),
+      seq('(', optional($.block_params), ')', '->', field('return', $._type_nfa), '=>'),
+    ),
+
     _block_tail: $ => seq(
-      optional(seq($.block_params, '=>')),
+      optional($._block_header),
       repeat($.statement),
       '}',
     ),
 
     block_params: $ => repeat1(seq(
-      optional($._binder),
+      optional(choice('mut', 'move')),
       field('name', $._name),
-      optional($._type_ann),
+      optional(seq(':', field('type', $._type_nfa))),
       optional(','),
     )),
 
@@ -749,7 +909,7 @@ module.exports = grammar({
       optional(';'),
     ),
 
-    defer_statement: $ => seq(choice('defer', 'errdefer'), $._expr, optional(';')),
+    defer_statement: $ => seq(choice('defer', 'errdefer'), choice($._no_postfix_open, $._expr), optional(';')),
 
     if_expr: $ => prec.right(seq(
       'if',
@@ -814,7 +974,7 @@ module.exports = grammar({
       $._catch_block,
     )),
 
-    try_result_expr: $ => prec.right(PREC.PREFIX, seq('try', field('operand', $._expr))),
+    try_result_expr: $ => prec.right(PREC.PREFIX, seq('try', choice($._no_postfix_open, $._no_member_dot, field('operand', $._expr)))),
 
     catch_arm: $ => seq(
       field('pattern', $._expr),
@@ -835,7 +995,7 @@ module.exports = grammar({
     scope_expr: $ => prec.dynamic(1, seq(
       'scope',
       optional(seq(
-        '(',
+        choice(alias($._no_nl_lparen, '('), '('),
         field('option', $.identifier),
         '=',
         field('max_concurrency', $.number),
@@ -857,24 +1017,24 @@ module.exports = grammar({
 
     with_timeout_expr: $ => prec.dynamic(1, seq(
       'with_timeout',
-      '(',
+      choice(alias($._no_nl_lparen, '('), '('),
       field('duration', $._expr),
       ')',
       field('body', $.block),
     )),
 
-    // `quote` is a keyword only when `{` follows it; otherwise a plain identifier.
-    quote_expr: $ => seq($.quote_open, $._block_tail),
+    // `quote` is a keyword only when `{` follows it as a quote expression; otherwise an identifier.
+    quote_expr: $ => prec.dynamic(1, seq($.quote_open, $.block)),
 
-    quote_open: _ => token(seq('quote', /[ \t]*/, '{')),
+    quote_open: _ => 'quote',
 
     dollar_hole: $ => prec.right(choice(
       seq('$', field('name', $._ident), optional($._type_ann)),
       seq('$', '(', $._expr, ')'),
     )),
 
-    assert_expr: $ => prec.dynamic(1, prec.right(PREC.PREFIX, seq('assert', $._expr))),
-    fail_expr: $ => prec.dynamic(1, prec.right(PREC.PREFIX, seq('fail', $._expr))),
+    assert_expr: $ => prec.dynamic(1, prec.right(PREC.PREFIX, seq('assert', choice($._no_postfix_open, $._no_detached_dot, $._expr)))),
+    fail_expr: $ => prec.dynamic(1, prec.right(PREC.PREFIX, seq('fail', choice($._no_postfix_open, $._no_detached_dot, $._expr)))),
 
     return_expr: $ => prec(PREC.PREFIX, seq('return', optional($._expr))),
     break_expr: $ => prec(PREC.PREFIX, seq('break', optional($._expr))),
@@ -933,7 +1093,7 @@ module.exports = grammar({
     _ident: $ => choice(
       $.identifier,
       prec(-1, alias(choice(
-        'pub', 'default', 'bundle', 'shareable',
+        'pub', 'prop', 'default', 'bundle', 'shareable',
         'extern', 'service', 'layer', 'trait', 'impl', 'type', 'linear',
         'is', 'as', 'in', 'where', 'from', 'needs', 'fails', 'catch',
         'defer', 'errdefer', 'view', 'dyn',
@@ -941,7 +1101,7 @@ module.exports = grammar({
       ), $.identifier)),
       alias(choice(
         'assert',
-        'scope', 'fork', 'all', 'race', 'race_ok', 'with_timeout',
+        'scope', 'fork', 'all', 'race', 'race_ok', 'with_timeout', 'quote',
       ), $.identifier),
     ),
 

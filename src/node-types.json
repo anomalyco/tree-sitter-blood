@@ -168,7 +168,15 @@
           "named": true
         },
         {
+          "type": "call_block_expr",
+          "named": true
+        },
+        {
           "type": "call_expr",
+          "named": true
+        },
+        {
+          "type": "construct_expr",
           "named": true
         },
         {
@@ -189,6 +197,10 @@
         },
         {
           "type": "primary",
+          "named": true
+        },
+        {
+          "type": "provide_expr",
           "named": true
         },
         {
@@ -231,7 +243,15 @@
             "named": true
           },
           {
+            "type": "call_block_expr",
+            "named": true
+          },
+          {
             "type": "call_expr",
+            "named": true
+          },
+          {
+            "type": "construct_expr",
             "named": true
           },
           {
@@ -252,6 +272,10 @@
           },
           {
             "type": "primary",
+            "named": true
+          },
+          {
+            "type": "provide_expr",
             "named": true
           },
           {
@@ -639,6 +663,10 @@
           "named": true
         },
         {
+          "type": "single_closure_type",
+          "named": true
+        },
+        {
           "type": "slice_type",
           "named": true
         },
@@ -683,7 +711,7 @@
     "fields": {},
     "children": {
       "multiple": false,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "all_expr",
@@ -1762,7 +1790,66 @@
   {
     "type": "block",
     "named": true,
-    "fields": {},
+    "fields": {
+      "return": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "array_type",
+            "named": true
+          },
+          {
+            "type": "closure_type",
+            "named": true
+          },
+          {
+            "type": "dollar_hole",
+            "named": true
+          },
+          {
+            "type": "dyn_type",
+            "named": true
+          },
+          {
+            "type": "fn_type",
+            "named": true
+          },
+          {
+            "type": "pipe_closure_type",
+            "named": true
+          },
+          {
+            "type": "scalar_type",
+            "named": true
+          },
+          {
+            "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
+            "type": "slice_type",
+            "named": true
+          },
+          {
+            "type": "tuple_type",
+            "named": true
+          },
+          {
+            "type": "type_path",
+            "named": true
+          },
+          {
+            "type": "view_type",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": false,
@@ -1830,6 +1917,10 @@
           },
           {
             "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
             "named": true
           },
           {
@@ -2126,7 +2217,15 @@
             "named": true
           },
           {
+            "type": "call_block_expr",
+            "named": true
+          },
+          {
             "type": "call_expr",
+            "named": true
+          },
+          {
+            "type": "construct_expr",
             "named": true
           },
           {
@@ -2147,6 +2246,10 @@
           },
           {
             "type": "primary",
+            "named": true
+          },
+          {
+            "type": "provide_expr",
             "named": true
           },
           {
@@ -2337,6 +2440,10 @@
         },
         {
           "type": "self_type",
+          "named": true
+        },
+        {
+          "type": "single_closure_type",
           "named": true
         },
         {
@@ -2839,7 +2946,15 @@
             "named": true
           },
           {
+            "type": "call_block_expr",
+            "named": true
+          },
+          {
             "type": "call_expr",
+            "named": true
+          },
+          {
+            "type": "construct_expr",
             "named": true
           },
           {
@@ -2860,6 +2975,10 @@
           },
           {
             "type": "primary",
+            "named": true
+          },
+          {
+            "type": "provide_expr",
             "named": true
           },
           {
@@ -3079,6 +3198,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -3163,6 +3286,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -3223,6 +3350,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -3251,6 +3382,10 @@
         },
         {
           "type": "fails_clause",
+          "named": true
+        },
+        {
+          "type": "from_clause",
           "named": true
         }
       ]
@@ -3308,6 +3443,10 @@
           },
           {
             "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
             "named": true
           },
           {
@@ -4247,6 +4386,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -4322,6 +4465,10 @@
           },
           {
             "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
             "named": true
           },
           {
@@ -4518,7 +4665,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "applied_head",
@@ -4538,6 +4685,10 @@
         },
         {
           "type": "implicit_variant",
+          "named": true
+        },
+        {
+          "type": "member_expr",
           "named": true
         },
         {
@@ -4572,7 +4723,7 @@
     "fields": {},
     "children": {
       "multiple": false,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "all_expr",
@@ -4765,6 +4916,10 @@
           },
           {
             "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
             "named": true
           },
           {
@@ -5155,7 +5310,7 @@
     "fields": {},
     "children": {
       "multiple": false,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "all_expr",
@@ -5517,6 +5672,10 @@
           },
           {
             "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
             "named": true
           },
           {
@@ -5948,6 +6107,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -6054,6 +6217,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -6106,6 +6273,10 @@
         },
         {
           "type": "self_type",
+          "named": true
+        },
+        {
+          "type": "single_closure_type",
           "named": true
         },
         {
@@ -6480,6 +6651,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -6555,7 +6730,15 @@
             "named": true
           },
           {
+            "type": "call_block_expr",
+            "named": true
+          },
+          {
             "type": "call_expr",
+            "named": true
+          },
+          {
+            "type": "construct_expr",
             "named": true
           },
           {
@@ -6576,6 +6759,10 @@
           },
           {
             "type": "primary",
+            "named": true
+          },
+          {
+            "type": "provide_expr",
             "named": true
           },
           {
@@ -6850,6 +7037,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -7093,7 +7284,15 @@
             "named": true
           },
           {
+            "type": "call_block_expr",
+            "named": true
+          },
+          {
             "type": "call_expr",
+            "named": true
+          },
+          {
+            "type": "construct_expr",
             "named": true
           },
           {
@@ -7114,6 +7313,10 @@
           },
           {
             "type": "primary",
+            "named": true
+          },
+          {
+            "type": "provide_expr",
             "named": true
           },
           {
@@ -7343,6 +7546,10 @@
           "named": true
         },
         {
+          "type": "defer_statement",
+          "named": true
+        },
+        {
           "type": "fails_clause",
           "named": true
         },
@@ -7425,6 +7632,10 @@
           },
           {
             "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
             "named": true
           },
           {
@@ -7787,6 +7998,10 @@
           },
           {
             "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
             "named": true
           },
           {
@@ -8199,6 +8414,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -8362,6 +8581,21 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "manifest_item",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "field_initializer",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -9314,7 +9548,15 @@
             "named": true
           },
           {
+            "type": "call_block_expr",
+            "named": true
+          },
+          {
             "type": "call_expr",
+            "named": true
+          },
+          {
+            "type": "construct_expr",
             "named": true
           },
           {
@@ -9335,6 +9577,10 @@
           },
           {
             "type": "primary",
+            "named": true
+          },
+          {
+            "type": "provide_expr",
             "named": true
           },
           {
@@ -9417,6 +9663,152 @@
     "type": "parameter",
     "named": true,
     "fields": {
+      "default": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "all_expr",
+            "named": true
+          },
+          {
+            "type": "applied_member_expr",
+            "named": true
+          },
+          {
+            "type": "assert_expr",
+            "named": true
+          },
+          {
+            "type": "assignment_expr",
+            "named": true
+          },
+          {
+            "type": "binary_expr",
+            "named": true
+          },
+          {
+            "type": "block",
+            "named": true
+          },
+          {
+            "type": "break_expr",
+            "named": true
+          },
+          {
+            "type": "call_block_expr",
+            "named": true
+          },
+          {
+            "type": "call_expr",
+            "named": true
+          },
+          {
+            "type": "cast_expr",
+            "named": true
+          },
+          {
+            "type": "catch_expr",
+            "named": true
+          },
+          {
+            "type": "closure",
+            "named": true
+          },
+          {
+            "type": "construct_expr",
+            "named": true
+          },
+          {
+            "type": "continue_expr",
+            "named": true
+          },
+          {
+            "type": "fail_expr",
+            "named": true
+          },
+          {
+            "type": "for_expr",
+            "named": true
+          },
+          {
+            "type": "fork_expr",
+            "named": true
+          },
+          {
+            "type": "generic_call_expr",
+            "named": true
+          },
+          {
+            "type": "if_expr",
+            "named": true
+          },
+          {
+            "type": "index_expr",
+            "named": true
+          },
+          {
+            "type": "loop_expr",
+            "named": true
+          },
+          {
+            "type": "match_expr",
+            "named": true
+          },
+          {
+            "type": "member_expr",
+            "named": true
+          },
+          {
+            "type": "primary",
+            "named": true
+          },
+          {
+            "type": "provide_expr",
+            "named": true
+          },
+          {
+            "type": "question_expr",
+            "named": true
+          },
+          {
+            "type": "quote_expr",
+            "named": true
+          },
+          {
+            "type": "race_expr",
+            "named": true
+          },
+          {
+            "type": "return_expr",
+            "named": true
+          },
+          {
+            "type": "scope_expr",
+            "named": true
+          },
+          {
+            "type": "try_expr",
+            "named": true
+          },
+          {
+            "type": "try_result_expr",
+            "named": true
+          },
+          {
+            "type": "unary_expr",
+            "named": true
+          },
+          {
+            "type": "while_expr",
+            "named": true
+          },
+          {
+            "type": "with_timeout_expr",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
@@ -9465,6 +9857,10 @@
           },
           {
             "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
             "named": true
           },
           {
@@ -9553,7 +9949,7 @@
     "fields": {
       "return": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "array_type",
@@ -9588,6 +9984,10 @@
             "named": true
           },
           {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
             "type": "slice_type",
             "named": true
           },
@@ -9616,6 +10016,10 @@
         },
         {
           "type": "fails_clause",
+          "named": true
+        },
+        {
+          "type": "from_clause",
           "named": true
         }
       ]
@@ -9667,6 +10071,10 @@
         },
         {
           "type": "path",
+          "named": true
+        },
+        {
+          "type": "raw_string",
           "named": true
         },
         {
@@ -9875,7 +10283,15 @@
           "named": true
         },
         {
+          "type": "call_block_expr",
+          "named": true
+        },
+        {
           "type": "call_expr",
+          "named": true
+        },
+        {
+          "type": "construct_expr",
           "named": true
         },
         {
@@ -9896,6 +10312,10 @@
         },
         {
           "type": "primary",
+          "named": true
+        },
+        {
+          "type": "provide_expr",
           "named": true
         },
         {
@@ -9926,19 +10346,20 @@
       "required": true,
       "types": [
         {
-          "type": "block_params",
+          "type": "block",
           "named": true
         },
         {
           "type": "quote_open",
           "named": true
-        },
-        {
-          "type": "statement",
-          "named": true
         }
       ]
     }
+  },
+  {
+    "type": "quote_open",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "race_expr",
@@ -10802,6 +11223,122 @@
     }
   },
   {
+    "type": "single_closure_type",
+    "named": true,
+    "fields": {
+      "parameter": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "array_type",
+            "named": true
+          },
+          {
+            "type": "dollar_hole",
+            "named": true
+          },
+          {
+            "type": "dyn_type",
+            "named": true
+          },
+          {
+            "type": "scalar_type",
+            "named": true
+          },
+          {
+            "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "slice_type",
+            "named": true
+          },
+          {
+            "type": "type_path",
+            "named": true
+          },
+          {
+            "type": "view_type",
+            "named": true
+          }
+        ]
+      },
+      "return": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "array_type",
+            "named": true
+          },
+          {
+            "type": "closure_type",
+            "named": true
+          },
+          {
+            "type": "dollar_hole",
+            "named": true
+          },
+          {
+            "type": "dyn_type",
+            "named": true
+          },
+          {
+            "type": "fn_type",
+            "named": true
+          },
+          {
+            "type": "pipe_closure_type",
+            "named": true
+          },
+          {
+            "type": "scalar_type",
+            "named": true
+          },
+          {
+            "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
+            "named": true
+          },
+          {
+            "type": "slice_type",
+            "named": true
+          },
+          {
+            "type": "tuple_type",
+            "named": true
+          },
+          {
+            "type": "type_path",
+            "named": true
+          },
+          {
+            "type": "view_type",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "fails_clause",
+          "named": true
+        },
+        {
+          "type": "from_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "slice_type",
     "named": true,
     "fields": {},
@@ -10839,6 +11376,10 @@
         },
         {
           "type": "self_type",
+          "named": true
+        },
+        {
+          "type": "single_closure_type",
           "named": true
         },
         {
@@ -10891,6 +11432,10 @@
         },
         {
           "type": "layer_item",
+          "named": true
+        },
+        {
+          "type": "manifest_item",
           "named": true
         },
         {
@@ -11337,6 +11882,152 @@
           }
         ]
       },
+      "guard": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "all_expr",
+            "named": true
+          },
+          {
+            "type": "applied_member_expr",
+            "named": true
+          },
+          {
+            "type": "assert_expr",
+            "named": true
+          },
+          {
+            "type": "assignment_expr",
+            "named": true
+          },
+          {
+            "type": "binary_expr",
+            "named": true
+          },
+          {
+            "type": "block",
+            "named": true
+          },
+          {
+            "type": "break_expr",
+            "named": true
+          },
+          {
+            "type": "call_block_expr",
+            "named": true
+          },
+          {
+            "type": "call_expr",
+            "named": true
+          },
+          {
+            "type": "cast_expr",
+            "named": true
+          },
+          {
+            "type": "catch_expr",
+            "named": true
+          },
+          {
+            "type": "closure",
+            "named": true
+          },
+          {
+            "type": "construct_expr",
+            "named": true
+          },
+          {
+            "type": "continue_expr",
+            "named": true
+          },
+          {
+            "type": "fail_expr",
+            "named": true
+          },
+          {
+            "type": "for_expr",
+            "named": true
+          },
+          {
+            "type": "fork_expr",
+            "named": true
+          },
+          {
+            "type": "generic_call_expr",
+            "named": true
+          },
+          {
+            "type": "if_expr",
+            "named": true
+          },
+          {
+            "type": "index_expr",
+            "named": true
+          },
+          {
+            "type": "loop_expr",
+            "named": true
+          },
+          {
+            "type": "match_expr",
+            "named": true
+          },
+          {
+            "type": "member_expr",
+            "named": true
+          },
+          {
+            "type": "primary",
+            "named": true
+          },
+          {
+            "type": "provide_expr",
+            "named": true
+          },
+          {
+            "type": "question_expr",
+            "named": true
+          },
+          {
+            "type": "quote_expr",
+            "named": true
+          },
+          {
+            "type": "race_expr",
+            "named": true
+          },
+          {
+            "type": "return_expr",
+            "named": true
+          },
+          {
+            "type": "scope_expr",
+            "named": true
+          },
+          {
+            "type": "try_expr",
+            "named": true
+          },
+          {
+            "type": "try_result_expr",
+            "named": true
+          },
+          {
+            "type": "unary_expr",
+            "named": true
+          },
+          {
+            "type": "while_expr",
+            "named": true
+          },
+          {
+            "type": "with_timeout_expr",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
@@ -11353,7 +12044,99 @@
       "required": false,
       "types": [
         {
+          "type": "all_expr",
+          "named": true
+        },
+        {
+          "type": "applied_member_expr",
+          "named": true
+        },
+        {
+          "type": "assert_expr",
+          "named": true
+        },
+        {
+          "type": "assignment_expr",
+          "named": true
+        },
+        {
           "type": "attribute",
+          "named": true
+        },
+        {
+          "type": "binary_expr",
+          "named": true
+        },
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "break_expr",
+          "named": true
+        },
+        {
+          "type": "call_block_expr",
+          "named": true
+        },
+        {
+          "type": "call_expr",
+          "named": true
+        },
+        {
+          "type": "cast_expr",
+          "named": true
+        },
+        {
+          "type": "catch_expr",
+          "named": true
+        },
+        {
+          "type": "closure",
+          "named": true
+        },
+        {
+          "type": "construct_expr",
+          "named": true
+        },
+        {
+          "type": "continue_expr",
+          "named": true
+        },
+        {
+          "type": "fail_expr",
+          "named": true
+        },
+        {
+          "type": "for_expr",
+          "named": true
+        },
+        {
+          "type": "fork_expr",
+          "named": true
+        },
+        {
+          "type": "generic_call_expr",
+          "named": true
+        },
+        {
+          "type": "if_expr",
+          "named": true
+        },
+        {
+          "type": "index_expr",
+          "named": true
+        },
+        {
+          "type": "loop_expr",
+          "named": true
+        },
+        {
+          "type": "match_expr",
+          "named": true
+        },
+        {
+          "type": "member_expr",
           "named": true
         },
         {
@@ -11362,6 +12145,58 @@
         },
         {
           "type": "pin",
+          "named": true
+        },
+        {
+          "type": "primary",
+          "named": true
+        },
+        {
+          "type": "provide_expr",
+          "named": true
+        },
+        {
+          "type": "question_expr",
+          "named": true
+        },
+        {
+          "type": "quote_expr",
+          "named": true
+        },
+        {
+          "type": "race_expr",
+          "named": true
+        },
+        {
+          "type": "return_expr",
+          "named": true
+        },
+        {
+          "type": "scope_expr",
+          "named": true
+        },
+        {
+          "type": "try_expr",
+          "named": true
+        },
+        {
+          "type": "try_result_expr",
+          "named": true
+        },
+        {
+          "type": "unary_expr",
+          "named": true
+        },
+        {
+          "type": "visibility",
+          "named": true
+        },
+        {
+          "type": "while_expr",
+          "named": true
+        },
+        {
+          "type": "with_timeout_expr",
           "named": true
         }
       ]
@@ -11453,7 +12288,7 @@
     "fields": {
       "operand": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "all_expr",
@@ -11791,6 +12626,10 @@
           "named": true
         },
         {
+          "type": "single_closure_type",
+          "named": true
+        },
+        {
           "type": "slice_type",
           "named": true
         },
@@ -11851,6 +12690,10 @@
         },
         {
           "type": "self_type",
+          "named": true
+        },
+        {
+          "type": "single_closure_type",
           "named": true
         },
         {
@@ -11928,6 +12771,10 @@
           },
           {
             "type": "self_type",
+            "named": true
+          },
+          {
+            "type": "single_closure_type",
             "named": true
           },
           {
@@ -12165,6 +13012,10 @@
         },
         {
           "type": "self_type",
+          "named": true
+        },
+        {
+          "type": "single_closure_type",
           "named": true
         },
         {
@@ -12456,6 +13307,10 @@
         },
         {
           "type": "self_type",
+          "named": true
+        },
+        {
+          "type": "single_closure_type",
           "named": true
         },
         {
@@ -12989,6 +13844,10 @@
     "named": false
   },
   {
+    "type": "::",
+    "named": false
+  },
+  {
     "type": ";",
     "named": false
   },
@@ -13046,6 +13905,14 @@
   },
   {
     "type": "@",
+    "named": false
+  },
+  {
+    "type": "Package",
+    "named": false
+  },
+  {
+    "type": "Workspace",
     "named": false
   },
   {
@@ -13287,6 +14154,10 @@
     "named": false
   },
   {
+    "type": "prop",
+    "named": false
+  },
+  {
     "type": "provide",
     "named": false
   },
@@ -13295,8 +14166,8 @@
     "named": false
   },
   {
-    "type": "quote_open",
-    "named": true
+    "type": "quote",
+    "named": false
   },
   {
     "type": "race",
@@ -13308,6 +14179,10 @@
   },
   {
     "type": "raw_identifier",
+    "named": true
+  },
+  {
+    "type": "raw_string",
     "named": true
   },
   {
